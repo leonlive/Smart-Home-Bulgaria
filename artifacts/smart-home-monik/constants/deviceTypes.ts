@@ -106,7 +106,6 @@ export const DEVICE_TYPE_CONFIGS: Record<DeviceCategory, DeviceTypeConfig> = {
     capabilities: [
       { code: "basic_indicator", type: "Boolean", label_bg: "Индикатор" },
       { code: "motion_switch", type: "Boolean", label_bg: "Детекция на движение" },
-      { code: "ptz_control", type: "Enum", label_bg: "Управление", values: { 0: "Ляво", 1: "Дясно", 2: "Горе", 3: "Долу", 4: "Стоп" } },
     ],
   },
   fan: {
@@ -116,14 +115,13 @@ export const DEVICE_TYPE_CONFIGS: Record<DeviceCategory, DeviceTypeConfig> = {
     color: "#0288D1",
     capabilities: [
       { code: "switch", type: "Boolean", label_bg: "Вкл/Изкл" },
-      { code: "fan_speed_enum", type: "Enum", label_bg: "Скорост", values: { 1: "Ниска", 2: "Средна", 3: "Висока" } },
+      { code: "fan_speed_enum", type: "Enum", label_bg: "Скорост", values: { "1": "Ниска", "2": "Средна", "3": "Висока" } },
       { code: "mode", type: "Enum", label_bg: "Режим", values: { sleep: "Сън", nature: "Природа", smart: "Смарт" } },
-      { code: "child_lock", type: "Boolean", label_bg: "Детска защита" },
     ],
   },
   curtain: {
     category: "curtain",
-    icon: "minus-square",
+    icon: "square",
     label_bg: "Завеса",
     color: "#795548",
     capabilities: [
@@ -137,7 +135,6 @@ export const DEVICE_TYPE_CONFIGS: Record<DeviceCategory, DeviceTypeConfig> = {
     label_bg: "Брава",
     color: "#455A64",
     capabilities: [
-      { code: "doorbell_active", type: "Boolean", label_bg: "Звънец" },
       { code: "lock_motor_state", type: "Boolean", label_bg: "Брава" },
     ],
   },
@@ -184,7 +181,7 @@ export const DEVICE_TYPE_CONFIGS: Record<DeviceCategory, DeviceTypeConfig> = {
   },
   humidifier: {
     category: "humidifier",
-    icon: "droplets",
+    icon: "droplet",
     label_bg: "Овлажнител",
     color: "#26C6DA",
     capabilities: [
@@ -200,17 +197,16 @@ export const DEVICE_TYPE_CONFIGS: Record<DeviceCategory, DeviceTypeConfig> = {
     capabilities: [
       { code: "switch", type: "Boolean", label_bg: "Вкл/Изкл" },
       { code: "mode", type: "Enum", label_bg: "Режим", values: { auto: "Авто", sleep: "Сън", manual: "Ръчно" } },
-      { code: "fan_speed_enum", type: "Enum", label_bg: "Скорост", values: { 1: "Ниска", 2: "Средна", 3: "Висока" } },
     ],
   },
   robot_vacuum: {
     category: "robot_vacuum",
-    icon: "disc",
+    icon: "refresh-cw",
     label_bg: "Прахосмукачка-робот",
     color: "#607D8B",
     capabilities: [
       { code: "switch_go", type: "Boolean", label_bg: "Почисти" },
-      { code: "status", type: "Enum", label_bg: "Статус", values: { standby: "Готовност", random: "Почиства", smart: "Смарт", wall_follow: "Покрай стена", mop: "Миене", spiral: "Спирала", left_spiral: "Лява спирала", right_spiral: "Дясна спирала", charge_done: "Заредено" } },
+      { code: "status", type: "Enum", label_bg: "Статус", values: { standby: "Готовност", random: "Почиства", charge_done: "Заредено" } },
     ],
   },
   doorbell: {
@@ -233,7 +229,7 @@ export const DEVICE_TYPE_CONFIGS: Record<DeviceCategory, DeviceTypeConfig> = {
   },
   irrigation: {
     category: "irrigation",
-    icon: "cloud-drizzle",
+    icon: "cloud-rain",
     label_bg: "Поливане",
     color: "#388E3C",
     capabilities: [

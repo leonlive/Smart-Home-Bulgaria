@@ -24,6 +24,7 @@ interface AddDeviceModalProps {
 }
 
 type Step = "select_type" | "enter_details";
+type AdvancedVisible = boolean;
 
 export default function AddDeviceModal({ visible, onClose }: AddDeviceModalProps) {
   const colors = useColors();
@@ -36,6 +37,7 @@ export default function AddDeviceModal({ visible, onClose }: AddDeviceModalProps
   const [deviceIP, setDeviceIP] = useState("");
   const [deviceKey, setDeviceKey] = useState("");
   const [selectedRoom, setSelectedRoom] = useState(state.rooms[0]?.id ?? "");
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const reset = useCallback(() => {
     setStep("select_type");
@@ -43,6 +45,7 @@ export default function AddDeviceModal({ visible, onClose }: AddDeviceModalProps
     setDeviceIP("");
     setDeviceKey("");
     setScanning(false);
+    setShowAdvanced(false);
   }, []);
 
   const handleClose = useCallback(() => {
@@ -251,50 +254,66 @@ export default function AddDeviceModal({ visible, onClose }: AddDeviceModalProps
               </ScrollView>
             </View>
 
-            <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>
-                {bg.devices.ip_address} (опционално)
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: colors.input,
-                    color: colors.foreground,
-                    borderColor: colors.border,
-                  },
-                ]}
-                value={deviceIP}
-                onChangeText={setDeviceIP}
-                placeholder="192.168.1.x"
-                placeholderTextColor={colors.mutedForeground}
-                keyboardType="decimal-pad"
+            {/* Advanced toggle — hidden from normal users */}
+            <TouchableOpacity
+              style={[styles.advancedToggle, { borderColor: colors.border }]}
+              onPress={() => setShowAdvanced((v) => !v)}
+            >
+              <Feather
+                name={showAdvanced ? "chevron-up" : "chevron-down"}
+                size={16}
+                color={colors.mutedForeground}
               />
-            </View>
+              <Text style={[styles.advancedLabel, { color: colors.mutedForeground }]}>
+                Разширени настройки (за разработчици)
+              </Text>
+            </TouchableOpacity>
 
-            <View style={styles.field}>
-              <Text style={[styles.label, { color: colors.mutedForeground }]}>
-                {bg.devices.local_key} (опционално)
-              </Text>
-              <TextInput
-                style={[
-                  styles.input,
-                  {
-                    backgroundColor: colors.input,
-                    color: colors.foreground,
-                    borderColor: colors.border,
-                  },
-                ]}
-                value={deviceKey}
-                onChangeText={setDeviceKey}
-                placeholder="За локален контрол"
-                placeholderTextColor={colors.mutedForeground}
-                autoCapitalize="none"
-              />
-              <Text style={[styles.hint, { color: colors.mutedForeground }]}>
-                Намерете Local Key в Tuya Smart App → Профил → Информация за устройство
-              </Text>
-            </View>
+            {showAdvanced && (
+              <>
+                <View style={styles.field}>
+                  <Text style={[styles.label, { color: colors.mutedForeground }]}>
+                    {bg.devices.ip_address}
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.input,
+                        color: colors.foreground,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                    value={deviceIP}
+                    onChangeText={setDeviceIP}
+                    placeholder="192.168.1.x"
+                    placeholderTextColor={colors.mutedForeground}
+                    keyboardType="decimal-pad"
+                  />
+                </View>
+
+                <View style={styles.field}>
+                  <Text style={[styles.label, { color: colors.mutedForeground }]}>
+                    {bg.devices.local_key}
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: colors.input,
+                        color: colors.foreground,
+                        borderColor: colors.border,
+                      },
+                    ]}
+                    value={deviceKey}
+                    onChangeText={setDeviceKey}
+                    placeholder="16-символен ключ"
+                    placeholderTextColor={colors.mutedForeground}
+                    autoCapitalize="none"
+                  />
+                </View>
+              </>
+            )}
           </ScrollView>
         )}
       </View>
@@ -415,5 +434,18 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 20,
     borderWidth: 1,
+  },
+  advancedToggle: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 12,
+    marginBottom: 4,
+    borderTopWidth: 1,
+    marginTop: 4,
+  },
+  advancedLabel: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
   },
 });
