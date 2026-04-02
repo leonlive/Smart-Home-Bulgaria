@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "Smart Home MoniK",
+    "slug": "smart-home-monik",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "smart-home-monik",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/images/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0D1421"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.smarthomemonik.app"
+    },
+    "android": {
+      "package": "com.smarthomemonik.app",
+      "minSdkVersion": 26
+    },
+    "web": {
+      "favicon": "./assets/images/icon.png"
+    },
+    "plugins": [
+      [
+        "expo-router",
+        {
+          "origin": "https://replit.com/"
+        }
+      ],
+      "expo-font",
+      "expo-web-browser"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

@@ -4,6 +4,92 @@
 
 pnpm workspace monorepo using TypeScript. Each package manages its own dependencies.
 
+## Smart Home MoniK — Мобилно приложение
+
+`artifacts/smart-home-monik/` — Expo (React Native) приложение за управление на умен дом, изцяло на **български**.
+
+### Архитектура на Smart Home MoniK
+
+- **Local-first**: Всичко работи локално чрез AsyncStorage и Tuya LAN протокол. Cloud само при нужда.
+- **Tuya SDK**: `lib/tuyaLocal.ts` — директна TCP/UDP комуникация с Tuya устройства по местна мрежа (порт 6668/6666). Без нужда от cloud key при базово управление.
+- **Гласов помощник**: `lib/commandParser.ts` — изцяло локален Bulgarian NLP parser без онлайн обучение. Поддържа команди без задължително назоваване на помощника.
+- **Сменяемо име на помощника**: Настройки →名 на помощника (по подразбиране "Мони"). Запазва се в AsyncStorage.
+- **Alexa**: Интеграция чрез Tuya Smart Alexa Skill — настройва се от екрана Настройки → Интеграции.
+- **Алисия App**: Webhook-базирана интеграция, конфигурируема от Настройки.
+
+### Структура на Smart Home MoniK
+
+```text
+artifacts/smart-home-monik/
+├── app/
+│   ├── _layout.tsx              # Root layout + AppProvider + onboarding redirect
+│   ├── onboarding.tsx           # 3-стъпков onboarding с настройка на дома и помощника
+│   └── (tabs)/
+│       ├── index.tsx            # Начален екран (статус, бързи сцени, устройства)
+│       ├── devices.tsx          # Управление на устройства + търсене + стаи
+│       ├── scenes.tsx           # Сцени (вградени + потребителски)
+│       ├── assistant.tsx        # Чат интерфейс с помощника (Мони)
+│       └── settings.tsx         # Настройки (помощник, дом, Alexa, Алисия, Tuya)
+├── components/
+│   ├── DeviceCard.tsx           # Карта за устройство с toggle и статус
+│   ├── SceneCard.tsx            # Карта за сцена с бутон за стартиране
+│   ├── RoomFilter.tsx           # Хоризонтален филтър по стаи
+│   └── AddDeviceModal.tsx       # Модал за добавяне на устройство (авто/ръчно)
+├── context/AppContext.tsx        # Глобален state: устройства, сцени, настройки
+├── constants/
+│   ├── colors.ts                # Дизайн токени (light/dark, оранжево + тъмно синьо)
+│   ├── i18n.ts                  # Пълен Bulgarian i18n speech layer (ЛОКАЛЕН)
+│   └── deviceTypes.ts           # Конфигурация на 20+ типа Tuya устройства
+├── lib/
+│   ├── tuyaLocal.ts             # Tuya LAN протокол (TCP порт 6668, UDP 6666)
+│   ├── commandParser.ts         # Bulgarian NLP команден parser (100% локален)
+│   └── storage.ts               # AsyncStorage wrapper за локален store
+└── hooks/useColors.ts           # Light/dark тема hook
+```
+
+### Как да се тества
+
+**Онлайн (Replit preview):**
+- Отвори preview → сканирай QR код с Expo Go
+
+**Локално на компютър:**
+```bash
+git clone <repo>
+pnpm install
+cd artifacts/smart-home-monik
+pnpm dev
+```
+
+**На Android (физическо устройство):**
+- Инсталирай Expo Go от Google Play
+- Сканирай QR кода от терминала
+
+**Build за Android APK:**
+```bash
+npx eas build --platform android --profile preview
+```
+
+### Какво работи локално (без интернет)
+- Управление на устройства чрез Tuya LAN (TCP порт 6668)
+- Bulgarian NLP parser и команден интерфейс
+- Всички настройки (AsyncStorage)
+- Сцени и устройства (AsyncStorage)
+- Автоматично UDP discovery (порт 6666)
+
+### Какво използва cloud при нужда
+- Синхронизация с Tuya облак (опционално, от настройки)
+- Alexa интеграция (OAuth)
+- Push известия (ако са активирани)
+
+### Съвместимост с Alexa и Алисия
+- **Alexa**: Настрой се от Настройки → Интеграции → Amazon Alexa. Използва Tuya Smart Alexa Skill.
+- **Алисия App**: Webhook-базирана интеграция от Настройки → Интеграции → Алисия App.
+
+### Смяна на името на помощника
+- Настройки → Название на помощника → напиши ново → запази
+- Работи без рестарт на приложението
+- Командите работят и без да казваш името на помощника
+
 ## Stack
 
 - **Monorepo tool**: pnpm workspaces

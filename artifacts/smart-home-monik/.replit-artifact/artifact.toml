@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Smart Home MoniK"
+version = "1.0.0"
+id = "artifacts/smart-home-monik"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 18284
+
+[services.development]
+run = "pnpm --filter @workspace/smart-home-monik run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/smart-home-monik", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/smart-home-monik", "run", "serve" ]
+
+[services.env]
+PORT = "18284"
+BASE_PATH = "/"
