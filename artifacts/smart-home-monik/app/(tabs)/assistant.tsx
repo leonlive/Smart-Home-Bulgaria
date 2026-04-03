@@ -1,13 +1,7 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import {
-  StyleSheet,
-  Text,
-  View,
-  FlatList,
-  TextInput,
-  TouchableOpacity,
-  Platform,
-  Animated,
+  StyleSheet, Text, View, FlatList, TextInput,
+  TouchableOpacity, Platform, Animated,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -25,7 +19,6 @@ interface Message {
   text: string;
   isUser: boolean;
   timestamp: number;
-  interim?: boolean;
 }
 
 const EXAMPLE_COMMANDS = [
@@ -45,7 +38,7 @@ export default function AssistantScreen() {
   const [messages, setMessages] = useState<Message[]>([
     {
       id: "0",
-      text: `${bg.assistant.greeting} Аз съм ${assistantName}. Можете да пишете команди или да натиснете микрофона ${voiceService.isSupported() ? "(поддържа се гласово разпознаване)" : "(диктовка чрез клавиатурата)"}`,
+      text: `${bg.assistant.greeting} Аз съм ${assistantName}. Пишете команди или натиснете микрофона за гласово управление.`,
       isUser: false,
       timestamp: Date.now(),
     },
@@ -53,18 +46,17 @@ export default function AssistantScreen() {
   const [inputText, setInputText] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [interimText, setInterimText] = useState("");
   const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [interimText, setInterimText] = useState<string>("");
   const flatListRef = useRef<FlatList>(null);
   const pulseAnim = useRef(new Animated.Value(1)).current;
 
-  // Pulse animation for mic
   useEffect(() => {
     if (isListening) {
       const pulse = Animated.loop(
         Animated.sequence([
-          Animated.timing(pulseAnim, { toValue: 1.2, duration: 600, useNativeDriver: true }),
-          Animated.timing(pulseAnim, { toValue: 1.0, duration: 600, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1.15, duration: 700, useNativeDriver: true }),
+          Animated.timing(pulseAnim, { toValue: 1.0, duration: 700, useNativeDriver: true }),
         ])
       );
       pulse.start();
@@ -74,132 +66,96 @@ export default function AssistantScreen() {
     }
   }, [isListening, pulseAnim]);
 
-  const addMessage = useCallback((text: string, isUser: boolean, interim?: boolean) => {
-    const msg: Message = {
-      id: Date.now().toString() + Math.random().toString(36).substr(2, 6),
-      text,
-      isUser,
-      timestamp: Date.now(),
-      interim,
-    };
-    setMessages((prev) => [msg, ...prev]);
+  const addMessage = useCallback((text: string, isUser: boolean) => {
+    setMessages(prev => [{
+      id: Date.now().toString() + Math.random().toString(36).substring(2, 6),
+      text, isUser, timestamp: Date.now(),
+    }, ...prev]);
   }, []);
 
-  const processCommand = useCallback(
-    async (text: string) => {
-      if (!text.trim()) return;
+  const processCommand = useCallback(async (text: string) => {
+    if (!text.trim()) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    addMessage(text, true);
+    setInputText("");
+    setIsProcessing(true);
+    log.info("Assistant", `Команда: "${text}"`);
+    await new Promise(r => setTimeout(r, 350));
 
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      addMessage(text, true);
-      setInputText("");
-      setIsProcessing(true);
+    const command = parseCommand(text, assistantName);
+    let response = "";
+    let success = false;
 
-      log.info("Assistant", `Команда: "${text}"`);
-
-      await new Promise((r) => setTimeout(r, 400));
-
-      const command = parseCommand(text, assistantName);
-      log.info("Assistant", `Разпозната команда: ${command.type}`, command);
-
-      let response = "";
-      let success = false;
-
-      switch (command.type) {
-        case "turn_on":
-        case "turn_off": {
-          const targetOn = command.type === "turn_on";
-          if (state.devices.length === 0) {
-            response = "Нямате добавени устройства. Отидете в раздел Устройства, за да добавите.";
-            break;
-          }
-          const targets = state.devices.filter((d) => {
-            const matchRoom = command.roomTarget ? d.room === command.roomTarget : true;
-            const matchType = command.deviceTarget ? d.category === command.deviceTarget : true;
-            return matchRoom && matchType;
-          });
-          if (targets.length === 0 && !command.roomTarget && !command.deviceTarget) {
-            // All devices
-            state.devices.forEach((d) => toggleDevice(d.id));
-            success = true;
-          } else {
-            targets.forEach((d) => {
-              const switchKey =
-                d.dps["switch_led"] !== undefined
-                  ? "switch_led"
-                  : d.dps["switch_1"] !== undefined
-                  ? "switch_1"
-                  : "switch";
-              if (targetOn !== (d.dps[switchKey] === true)) {
-                toggleDevice(d.id);
-              }
-            });
-            success = targets.length > 0;
-          }
-          response = generateResponse(command, success, undefined, assistantName);
-          log.success("Assistant", response);
+    switch (command.type) {
+      case "turn_on":
+      case "turn_off": {
+        if (state.devices.length === 0) {
+          response = "Нямате добавени устройства. Отидете в Устройства и добавете или свържете Tuya акаунт.";
           break;
         }
-        case "run_scene": {
-          const sceneTarget = command.sceneTarget;
-          const scene = sceneTarget
-            ? state.scenes.find((s) => s.id === sceneTarget || s.name.toLowerCase().includes(sceneTarget.toLowerCase()))
-            : null;
-          if (scene) {
-            runScene(scene.id);
-            success = true;
-            response = generateResponse(command, true, scene.name, assistantName);
-          } else {
-            const sceneList = state.scenes.map((s) => s.name).join(", ");
-            response = `Не намерих сцена "${sceneTarget ?? ""}". Налични сцени: ${sceneList || "Няма"}`;
-          }
-          break;
-        }
-        case "query_devices": {
-          const onCount = state.devices.filter(
-            (d) => d.dps["switch_led"] === true || d.dps["switch_1"] === true || d.dps["switch"] === true
-          ).length;
-          if (state.devices.length === 0) {
-            response = "Нямате добавени устройства.";
-          } else {
-            response = `Имате ${state.devices.length} устройства. ${onCount > 0 ? `${onCount} са включени` : "Всички са изключени"}.`;
-          }
+        const targetOn = command.type === "turn_on";
+        const targets = state.devices.filter(d => {
+          const matchRoom = command.roomTarget ? d.room === command.roomTarget : true;
+          const matchType = command.deviceTarget ? d.category === command.deviceTarget : true;
+          return matchRoom && matchType;
+        });
+        if (targets.length === 0 && !command.roomTarget && !command.deviceTarget) {
+          state.devices.forEach(d => toggleDevice(d.id));
           success = true;
-          break;
+        } else {
+          targets.forEach(d => {
+            const key = d.dps["switch_led"] !== undefined ? "switch_led" : d.dps["switch_1"] !== undefined ? "switch_1" : "switch";
+            if (targetOn !== (d.dps[key] === true)) toggleDevice(d.id);
+          });
+          success = targets.length > 0;
         }
-        case "set_brightness": {
-          const lights = state.devices.filter((d) => d.category === "light");
-          if (lights.length === 0) {
-            response = "Нямате добавени лампи.";
-          } else {
-            response = generateResponse(command, true, undefined, assistantName);
-            success = true;
-          }
-          break;
-        }
-        case "set_temperature": {
-          const thermostats = state.devices.filter(
-            (d) => d.category === "thermostat" || d.category === "ac" || d.category === "heater"
-          );
-          if (thermostats.length === 0) {
-            response = "Нямате добавен термостат или климатик.";
-          } else {
-            response = generateResponse(command, true, undefined, assistantName);
-            success = true;
-          }
-          break;
-        }
-        default:
-          response = bg.assistant.unknown_command;
+        response = generateResponse(command, success, undefined, assistantName);
+        break;
       }
+      case "run_scene": {
+        const scene = command.sceneTarget
+          ? state.scenes.find(s => s.id === command.sceneTarget || s.name.toLowerCase().includes((command.sceneTarget ?? "").toLowerCase()))
+          : null;
+        if (scene) {
+          runScene(scene.id);
+          success = true;
+          response = generateResponse(command, true, scene.name, assistantName);
+        } else {
+          response = `Не намерих сцена. Налични: ${state.scenes.map(s => s.name).join(", ") || "Няма"}`;
+        }
+        break;
+      }
+      case "query_devices": {
+        if (state.devices.length === 0) {
+          response = "Нямате добавени устройства.";
+        } else {
+          const onCount = state.devices.filter(d => d.dps["switch_led"] === true || d.dps["switch_1"] === true || d.dps["switch"] === true).length;
+          response = `Имате ${state.devices.length} устройства. ${onCount > 0 ? `${onCount} са включени.` : "Всички са изключени."}`;
+        }
+        success = true;
+        break;
+      }
+      case "set_brightness": {
+        const lights = state.devices.filter(d => d.category === "light");
+        response = lights.length === 0 ? "Нямате лампи." : generateResponse(command, true, undefined, assistantName);
+        success = lights.length > 0;
+        break;
+      }
+      case "set_temperature": {
+        const t = state.devices.filter(d => ["thermostat","ac","heater"].includes(d.category));
+        response = t.length === 0 ? "Нямате климатик или термостат." : generateResponse(command, true, undefined, assistantName);
+        success = t.length > 0;
+        break;
+      }
+      default:
+        response = bg.assistant.unknown_command;
+    }
 
-      setIsProcessing(false);
-      addMessage(response, false);
-      addCommandRecord({ text, response, success });
-    },
-    [state, assistantName, toggleDevice, runScene, addMessage, addCommandRecord]
-  );
+    setIsProcessing(false);
+    addMessage(response, false);
+    addCommandRecord({ text, response, success });
+  }, [state, assistantName, toggleDevice, runScene, addMessage, addCommandRecord]);
 
-  // Voice recognition
   const handleMicPress = useCallback(() => {
     if (isListening) {
       voiceService.stop();
@@ -207,7 +163,6 @@ export default function AssistantScreen() {
       setInterimText("");
       return;
     }
-
     setVoiceError(null);
     const started = voiceService.start(
       (result) => {
@@ -222,23 +177,18 @@ export default function AssistantScreen() {
         setIsListening(false);
         setInterimText("");
         setVoiceError(err);
-        addMessage(err, false);
-        log.warn("Assistant", "Грешка при гласово разпознаване: " + err);
       },
-      () => {
-        setIsListening(false);
-        setInterimText("");
-      }
+      () => { setIsListening(false); setInterimText(""); }
     );
     if (started) {
       setIsListening(true);
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    } else {
+      setVoiceError("Микрофонът не е достъпен. Използвайте клавиатурата или системната диктовка.");
     }
-  }, [isListening, processCommand, addMessage]);
+  }, [isListening, processCommand]);
 
-  const topPadding = Platform.OS === "web"
-    ? insets.top + 67
-    : insets.top + 16;
+  const topPadding = Platform.OS === "web" ? insets.top + 67 : insets.top + 16;
 
   return (
     <KeyboardAvoidingView
@@ -247,78 +197,42 @@ export default function AssistantScreen() {
       keyboardVerticalOffset={0}
     >
       {/* Header */}
-      <View
-        style={[
-          styles.header,
-          {
-            paddingTop: topPadding,
-            backgroundColor: colors.background,
-            borderBottomColor: colors.border,
-          },
-        ]}
-      >
-        <View style={styles.assistantInfo}>
-          <Animated.View
-            style={[
-              styles.assistantAvatar,
-              {
-                backgroundColor: isListening ? `${colors.primary}30` : `${colors.primary}15`,
-                transform: [{ scale: pulseAnim }],
-              },
-            ]}
-          >
-            <Feather
-              name={isListening ? "mic" : "mic-off"}
-              size={22}
-              color={colors.primary}
-            />
-          </Animated.View>
+      <View style={[styles.header, { paddingTop: topPadding, backgroundColor: colors.background, borderBottomColor: colors.border }]}>
+        <View style={styles.headerLeft}>
+          <View style={[styles.avatar, { backgroundColor: `${colors.primary}15` }]}>
+            <Feather name="cpu" size={20} color={colors.primary} />
+          </View>
           <View>
-            <Text style={[styles.assistantName, { color: colors.foreground }]}>
-              {assistantName}
-            </Text>
+            <Text style={[styles.assistantName, { color: colors.foreground }]}>{assistantName}</Text>
             <Text style={[styles.assistantSub, { color: colors.mutedForeground }]}>
-              {isListening
-                ? "Слушам... говорете"
-                : bg.assistant.title}
+              {isListening ? "Слушам... говорете" : bg.assistant.title}
             </Text>
           </View>
         </View>
-        <View
-          style={[
-            styles.statusBadge,
-            { backgroundColor: isListening ? `${colors.primary}20` : `${colors.success}15` },
-          ]}
-        >
-          <View
-            style={[
-              styles.statusDot,
-              { backgroundColor: isListening ? colors.primary : colors.success },
-            ]}
-          />
-          <Text
-            style={[
-              styles.statusText,
-              { color: isListening ? colors.primary : colors.success },
-            ]}
-          >
-            {isListening ? "Слушам" : "Онлайн"}
+        <View style={[styles.statusBadge, { backgroundColor: isListening ? `${colors.primary}20` : `${colors.success}15` }]}>
+          <View style={[styles.statusDot, { backgroundColor: isListening ? colors.primary : colors.success }]} />
+          <Text style={[styles.statusText, { color: isListening ? colors.primary : colors.success }]}>
+            {isListening ? "Слушам" : "Готов"}
           </Text>
         </View>
       </View>
 
       {/* Interim voice text */}
       {interimText !== "" && (
-        <View
-          style={[
-            styles.interimBanner,
-            { backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}30` },
-          ]}
-        >
+        <View style={[styles.interimBanner, { backgroundColor: `${colors.primary}10`, borderColor: `${colors.primary}30` }]}>
           <Feather name="mic" size={14} color={colors.primary} />
-          <Text style={[styles.interimText, { color: colors.primary }]} numberOfLines={1}>
-            {interimText}
-          </Text>
+          <Text style={[styles.interimText, { color: colors.primary }]} numberOfLines={1}>{interimText}</Text>
+        </View>
+      )}
+
+      {/* Voice error */}
+      {voiceError && !isListening && (
+        <View style={[styles.voiceError, { backgroundColor: `${colors.destructive}10`, borderColor: `${colors.destructive}25` }]}>
+          <Feather name="alert-circle" size={14} color={colors.destructive} />
+          <Text style={[styles.voiceErrorText, { color: colors.destructive }]} numberOfLines={2}>{voiceError}</Text>
+          <TouchableOpacity onPress={() => setVoiceError(null)}>
+            <Feather name="x" size={14} color={colors.destructive} />
+          </TouchableOpacity>
         </View>
       )}
 
@@ -326,23 +240,18 @@ export default function AssistantScreen() {
       <FlatList
         ref={flatListRef}
         data={messages}
-        keyExtractor={(item) => item.id}
+        keyExtractor={item => item.id}
         inverted
         showsVerticalScrollIndicator={false}
-        style={styles.messagesList}
-        contentContainerStyle={styles.messagesContent}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
         ListFooterComponent={
-          <View style={styles.examplesSection}>
-            <Text style={[styles.examplesTitle, { color: colors.mutedForeground }]}>
-              {bg.assistant.examples}
-            </Text>
+          <View style={styles.examples}>
+            <Text style={[styles.examplesTitle, { color: colors.mutedForeground }]}>ПРИМЕРНИ КОМАНДИ</Text>
             {EXAMPLE_COMMANDS.map((cmd, i) => (
               <TouchableOpacity
                 key={i}
-                style={[
-                  styles.exampleChip,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
+                style={[styles.exampleChip, { backgroundColor: colors.card, borderColor: colors.border }]}
                 onPress={() => processCommand(cmd)}
               >
                 <Feather name="chevron-right" size={14} color={colors.primary} />
@@ -352,49 +261,29 @@ export default function AssistantScreen() {
           </View>
         }
         renderItem={({ item }) => (
-          <View
-            style={[
-              styles.messageBubble,
-              item.isUser
-                ? [styles.userBubble, { backgroundColor: colors.primary }]
-                : [
-                    styles.aiBubble,
-                    { backgroundColor: colors.card, borderColor: colors.border },
-                  ],
-            ]}
-          >
+          <View style={[
+            styles.bubble,
+            item.isUser
+              ? [styles.userBubble, { backgroundColor: colors.primary }]
+              : [styles.aiBubble, { backgroundColor: colors.card, borderColor: colors.border }],
+          ]}>
             {!item.isUser && (
-              <View
-                style={[
-                  styles.aiBubbleIcon,
-                  { backgroundColor: `${colors.primary}20` },
-                ]}
-              >
+              <View style={[styles.aiIcon, { backgroundColor: `${colors.primary}20` }]}>
                 <Feather name="cpu" size={12} color={colors.primary} />
               </View>
             )}
-            <Text
-              style={[
-                styles.messageText,
-                { color: item.isUser ? "#fff" : colors.foreground },
-              ]}
-            >
+            <Text style={[styles.bubbleText, { color: item.isUser ? "#fff" : colors.foreground }]}>
               {item.text}
             </Text>
           </View>
         )}
       />
 
-      {/* Processing indicator */}
+      {/* Processing */}
       {isProcessing && (
-        <View style={[styles.processingRow, { backgroundColor: colors.background }]}>
-          <View
-            style={[
-              styles.typingDots,
-              { backgroundColor: colors.card, borderColor: colors.border },
-            ]}
-          >
-            <Text style={[styles.typingText, { color: colors.mutedForeground }]}>
+        <View style={styles.processingRow}>
+          <View style={[styles.processingBubble, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.processingText, { color: colors.mutedForeground }]}>
               {assistantName} обработва...
             </Text>
           </View>
@@ -402,76 +291,53 @@ export default function AssistantScreen() {
       )}
 
       {/* Input bar */}
-      <View
-        style={[
-          styles.inputBar,
-          {
-            backgroundColor: colors.background,
-            borderTopColor: colors.border,
-            paddingBottom:
-              Platform.OS === "web" ? insets.bottom + 34 : insets.bottom + 8,
-          },
-        ]}
-      >
-        {/* Voice mic button */}
+      <View style={[
+        styles.inputBar,
+        {
+          backgroundColor: colors.background,
+          borderTopColor: colors.border,
+          paddingBottom: Platform.OS === "web" ? insets.bottom + 34 : insets.bottom + 8,
+        },
+      ]}>
+        {/* Mic button — large, prominent */}
         <Animated.View style={{ transform: [{ scale: pulseAnim }] }}>
           <TouchableOpacity
             style={[
               styles.micBtn,
               {
-                backgroundColor: isListening
-                  ? colors.primary
-                  : `${colors.primary}15`,
-                borderColor: isListening ? colors.primary : `${colors.primary}30`,
-                borderWidth: 1.5,
+                backgroundColor: isListening ? colors.primary : `${colors.primary}15`,
+                borderColor: isListening ? colors.primary : `${colors.primary}40`,
+                borderWidth: 2,
               },
             ]}
             onPress={handleMicPress}
+            activeOpacity={0.75}
           >
             <Feather
-              name={isListening ? "mic" : "mic-off"}
-              size={20}
+              name="mic"
+              size={22}
               color={isListening ? "#fff" : colors.primary}
             />
           </TouchableOpacity>
         </Animated.View>
 
         <TextInput
-          style={[
-            styles.textInput,
-            {
-              backgroundColor: colors.input,
-              color: colors.foreground,
-              borderColor: colors.border,
-            },
-          ]}
+          style={[styles.textInput, { backgroundColor: colors.input, color: colors.foreground, borderColor: colors.border }]}
           value={inputText}
           onChangeText={setInputText}
-          placeholder={
-            isListening
-              ? "Говорете или пишете..."
-              : bg.assistant.type_command
-          }
+          placeholder={isListening ? "Говорете..." : bg.assistant.type_command}
           placeholderTextColor={colors.mutedForeground}
           multiline
           onSubmitEditing={() => processCommand(inputText)}
           blurOnSubmit
         />
+
         <TouchableOpacity
-          style={[
-            styles.sendBtn,
-            {
-              backgroundColor: inputText.trim() ? colors.primary : colors.muted,
-            },
-          ]}
+          style={[styles.sendBtn, { backgroundColor: inputText.trim() ? colors.primary : colors.muted }]}
           onPress={() => processCommand(inputText)}
           disabled={!inputText.trim() || isProcessing}
         >
-          <Feather
-            name="send"
-            size={18}
-            color={inputText.trim() ? "#fff" : colors.mutedForeground}
-          />
+          <Feather name="send" size={18} color={inputText.trim() ? "#fff" : colors.mutedForeground} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
@@ -481,123 +347,51 @@ export default function AssistantScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 20,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
+    flexDirection: "row", justifyContent: "space-between", alignItems: "center",
+    paddingHorizontal: 20, paddingBottom: 14, borderBottomWidth: 1,
   },
-  assistantInfo: { flexDirection: "row", alignItems: "center", gap: 12 },
-  assistantAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  headerLeft: { flexDirection: "row", alignItems: "center", gap: 12 },
+  avatar: { width: 44, height: 44, borderRadius: 14, justifyContent: "center", alignItems: "center" },
   assistantName: { fontSize: 18, fontWeight: "700", fontFamily: "Inter_700Bold" },
   assistantSub: { fontSize: 12, fontFamily: "Inter_400Regular" },
-  statusBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 12,
-  },
-  statusDot: { width: 6, height: 6, borderRadius: 3 },
+  statusBadge: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontSize: 12, fontFamily: "Inter_500Medium" },
-  interimBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
+  interimBanner: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 20, paddingVertical: 8, borderBottomWidth: 1 },
+  interimText: { flex: 1, fontSize: 14, fontFamily: "Inter_400Regular", fontStyle: "italic" },
+  voiceError: {
+    flexDirection: "row", alignItems: "center", gap: 8,
+    marginHorizontal: 16, marginTop: 6, padding: 10, borderRadius: 10, borderWidth: 1,
   },
-  interimText: {
-    flex: 1,
-    fontSize: 14,
-    fontFamily: "Inter_400Regular",
-    fontStyle: "italic",
-  },
-  messagesList: { flex: 1 },
-  messagesContent: { padding: 16, gap: 10 },
-  messageBubble: {
-    maxWidth: "85%",
-    borderRadius: 18,
-    padding: 12,
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-  },
+  voiceErrorText: { flex: 1, fontSize: 12, fontFamily: "Inter_400Regular" },
+  list: { flex: 1 },
+  listContent: { padding: 16, gap: 10 },
+  bubble: { maxWidth: "85%", borderRadius: 18, padding: 12, flexDirection: "row", alignItems: "flex-start", gap: 8 },
   userBubble: { alignSelf: "flex-end", borderBottomRightRadius: 6 },
   aiBubble: { alignSelf: "flex-start", borderBottomLeftRadius: 6, borderWidth: 1 },
-  aiBubbleIcon: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    justifyContent: "center",
-    alignItems: "center",
-    flexShrink: 0,
-  },
-  messageText: { fontSize: 15, fontFamily: "Inter_400Regular", lineHeight: 22, flex: 1 },
+  aiIcon: { width: 22, height: 22, borderRadius: 8, justifyContent: "center", alignItems: "center", flexShrink: 0 },
+  bubbleText: { fontSize: 15, fontFamily: "Inter_400Regular", lineHeight: 22, flex: 1 },
   processingRow: { paddingHorizontal: 16, paddingBottom: 8 },
-  typingDots: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 12,
-    borderWidth: 1,
-  },
-  typingText: { fontSize: 13, fontFamily: "Inter_400Regular" },
-  examplesSection: { padding: 16, gap: 8, marginTop: 8 },
-  examplesTitle: {
-    fontSize: 12,
-    fontFamily: "Inter_500Medium",
-    textTransform: "uppercase",
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  exampleChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    padding: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-  },
+  processingBubble: { alignSelf: "flex-start", paddingHorizontal: 14, paddingVertical: 8, borderRadius: 12, borderWidth: 1 },
+  processingText: { fontSize: 13, fontFamily: "Inter_400Regular" },
+  examples: { padding: 16, gap: 8, marginTop: 8 },
+  examplesTitle: { fontSize: 11, fontFamily: "Inter_500Medium", letterSpacing: 0.5, marginBottom: 4 },
+  exampleChip: { flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 10, borderWidth: 1 },
   exampleText: { fontSize: 13, fontFamily: "Inter_400Regular" },
   inputBar: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 8,
-    paddingTop: 10,
-    paddingHorizontal: 14,
-    borderTopWidth: 1,
+    flexDirection: "row", alignItems: "flex-end", gap: 8,
+    paddingTop: 10, paddingHorizontal: 14, borderTopWidth: 1,
   },
   micBtn: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
+    width: 50,
+    height: 50,
+    borderRadius: 16,
     justifyContent: "center",
     alignItems: "center",
   },
   textInput: {
-    flex: 1,
-    padding: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    fontSize: 15,
-    fontFamily: "Inter_400Regular",
-    maxHeight: 100,
+    flex: 1, padding: 12, borderRadius: 14, borderWidth: 1,
+    fontSize: 15, fontFamily: "Inter_400Regular", maxHeight: 100,
   },
-  sendBtn: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    justifyContent: "center",
-    alignItems: "center",
-  },
+  sendBtn: { width: 46, height: 46, borderRadius: 14, justifyContent: "center", alignItems: "center" },
 });
